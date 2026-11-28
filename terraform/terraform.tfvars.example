@@ -1,7 +1,7 @@
 # Copy to terraform.tfvars, set real values, and do not commit it.
 aws_region       = "ap-south-1"
 project_name     = "logifleet"
-image_repository = "ghcr.io/git-shubham94"
+image_repository = "ghcr.io/pragya1245"
 image_tag        = "latest"
 
 # Generate plain hexadecimal values; avoid quotes, $ characters, or line breaks.

@@ -88,8 +88,8 @@ jobs:
           push: true
           build-args: SERVICE_PATH=${{ matrix.path }}
           tags: |
-            ghcr.io/${{ github.repository_owner }}/logifleet-${{ matrix.name }}:latest
-            ghcr.io/${{ github.repository_owner }}/logifleet-${{ matrix.name }}:${{ github.sha }}
+            ghcr.io/pragya1245/logifleet-${{ matrix.name }}:latest
+            ghcr.io/pragya1245/logifleet-${{ matrix.name }}:${{ github.sha }}
 
   publish-frontend:
     needs: [backend-tests, frontend-test]
@@ -110,5 +110,5 @@ jobs:
           context: logifleet-frontend
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/logifleet-frontend:latest
-            ghcr.io/${{ github.repository_owner }}/logifleet-frontend:${{ github.sha }}
+            ghcr.io/pragya1245/logifleet-frontend:latest
+            ghcr.io/pragya1245/logifleet-frontend:${{ github.sha }}

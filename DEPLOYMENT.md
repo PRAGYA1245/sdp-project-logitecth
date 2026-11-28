@@ -37,7 +37,7 @@ five Java services, Eureka, Nginx, and MySQL; it is a billable resource.
 1. Install Terraform 1.6+ and configure AWS credentials.
 2. Copy `terraform/terraform.tfvars.example` to `terraform/terraform.tfvars`.
 3. Replace secret placeholders and retain `image_repository =
-   "ghcr.io/git-shubham94"`.
+   "ghcr.io/pragya1245"`.
 4. Run from `terraform/`:
 
    ```bash
