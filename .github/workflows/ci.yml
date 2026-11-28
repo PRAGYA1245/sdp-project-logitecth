@@ -87,6 +87,8 @@ jobs:
           context: .
           push: true
           build-args: SERVICE_PATH=${{ matrix.path }}
+          cache-from: type=gha,scope=logifleet-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=logifleet-${{ matrix.name }}
           tags: |
             ghcr.io/pragya1245/logifleet-${{ matrix.name }}:latest
             ghcr.io/pragya1245/logifleet-${{ matrix.name }}:${{ github.sha }}
