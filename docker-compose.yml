@@ -1,0 +1,103 @@
+name: logifleet
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Copy .env.example to .env and set MYSQL_ROOT_PASSWORD}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?Copy .env.example to .env and set MYSQL_APP_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./deploy/mysql/init/01-create-databases.sh:/docker-entrypoint-initdb.d/01-create-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [logifleet]
+
+  eureka-server:
+    build: { context: ., args: { SERVICE_PATH: eureka-server/eureka-server } }
+    restart: unless-stopped
+    environment: { JAVA_TOOL_OPTIONS: -Xms96m -Xmx192m }
+    ports: ["8761:8761"]
+    networks: [logifleet]
+
+  vehicle-service:
+    build: { context: ., args: { SERVICE_PATH: vehicle-service/vehicle-service } }
+    restart: unless-stopped
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/vehicle_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: logifleet
+      DB_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in .env}
+    networks: [logifleet]
+
+  trip-service:
+    build: { context: ., args: { SERVICE_PATH: trip-service/trip-service } }
+    restart: unless-stopped
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/trip_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: logifleet
+      DB_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in .env}
+    networks: [logifleet]
+
+  maintenance-service:
+    build: { context: ., args: { SERVICE_PATH: maintenance-service/maintenance-service } }
+    restart: unless-stopped
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/maintenance_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: logifleet
+      DB_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in .env}
+    networks: [logifleet]
+
+  auth-service:
+    build: { context: ., args: { SERVICE_PATH: auth-service/auth-service } }
+    restart: unless-stopped
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/auth_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: logifleet
+      DB_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in .env}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?Set APP_JWT_SECRET in .env}
+    networks: [logifleet]
+
+  api-gateway:
+    build: { context: ., args: { SERVICE_PATH: api-gateway/api-gateway } }
+    restart: unless-stopped
+    depends_on:
+      eureka-server: { condition: service_started }
+      vehicle-service: { condition: service_started }
+      trip-service: { condition: service_started }
+      maintenance-service: { condition: service_started }
+      auth-service: { condition: service_started }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?Set APP_JWT_SECRET in .env}
+    networks: [logifleet]
+
+  frontend:
+    build: ./logifleet-frontend
+    restart: unless-stopped
+    depends_on: { api-gateway: { condition: service_started } }
+    ports: ["8080:80"]
+    networks: [logifleet]
+
+networks:
+  logifleet: { driver: bridge }
+
+volumes:
+  mysql-data:

@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars, set real values, and do not commit it.
+aws_region       = "ap-south-1"
+project_name     = "logifleet"
+image_repository = "ghcr.io/git-shubham94"
+image_tag        = "latest"
+
+# Generate plain hexadecimal values; avoid quotes, $ characters, or line breaks.
+mysql_root_password = "REPLACE_WITH_A_LONG_ROOT_PASSWORD"
+mysql_app_password  = "REPLACE_WITH_A_LONG_APP_PASSWORD"
+app_jwt_secret      = "REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS"
+
+allowed_cidr = "0.0.0.0/0"
+# ssh_cidr = "YOUR.PUBLIC.IP.ADDRESS/32"
+# key_name = "an-existing-ec2-key-pair"

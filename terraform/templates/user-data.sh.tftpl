@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y docker.io docker-compose-v2
+systemctl enable --now docker
+
+install -d -m 0755 /opt/logifleet/mysql
+cat > /opt/logifleet/.env <<'ENV'
+MYSQL_ROOT_PASSWORD=${mysql_root_password}
+MYSQL_APP_PASSWORD=${mysql_app_password}
+APP_JWT_SECRET=${app_jwt_secret}
+ENV
+chmod 0600 /opt/logifleet/.env
+
+cat > /opt/logifleet/mysql/01-create-databases.sh <<'MYSQL_INIT'
+#!/usr/bin/env bash
+set -euo pipefail
+mysql --protocol=socket -uroot -p"$${MYSQL_ROOT_PASSWORD}" <<-EOSQL
+    CREATE DATABASE IF NOT EXISTS auth_db;
+    CREATE DATABASE IF NOT EXISTS vehicle_db;
+    CREATE DATABASE IF NOT EXISTS trip_db;
+    CREATE DATABASE IF NOT EXISTS maintenance_db;
+    CREATE USER IF NOT EXISTS 'logifleet'@'%' IDENTIFIED BY '$${MYSQL_APP_PASSWORD}';
+    GRANT ALL PRIVILEGES ON auth_db.* TO 'logifleet'@'%';
+    GRANT ALL PRIVILEGES ON vehicle_db.* TO 'logifleet'@'%';
+    GRANT ALL PRIVILEGES ON trip_db.* TO 'logifleet'@'%';
+    GRANT ALL PRIVILEGES ON maintenance_db.* TO 'logifleet'@'%';
+    FLUSH PRIVILEGES;
+EOSQL
+MYSQL_INIT
+chmod 0700 /opt/logifleet/mysql/01-create-databases.sh
+
+cat > /opt/logifleet/docker-compose.yml <<'COMPOSE'
+name: logifleet
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: $${MYSQL_ROOT_PASSWORD}
+      MYSQL_APP_PASSWORD: $${MYSQL_APP_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/01-create-databases.sh:/docker-entrypoint-initdb.d/01-create-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [logifleet]
+  eureka-server:
+    image: ${image_repository}/logifleet-eureka-server:${image_tag}
+    restart: unless-stopped
+    environment: { JAVA_TOOL_OPTIONS: -Xms96m -Xmx192m }
+    networks: [logifleet]
+  vehicle-service:
+    image: ${image_repository}/logifleet-vehicle-service:${image_tag}
+    restart: unless-stopped
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/vehicle_db?useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: logifleet
+      DB_PASSWORD: $${MYSQL_APP_PASSWORD}
+    networks: [logifleet]
+  trip-service:
+    image: ${image_repository}/logifleet-trip-service:${image_tag}
+    restart: unless-stopped
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/trip_db?useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: logifleet
+      DB_PASSWORD: $${MYSQL_APP_PASSWORD}
+    networks: [logifleet]
+  maintenance-service:
+    image: ${image_repository}/logifleet-maintenance-service:${image_tag}
+    restart: unless-stopped
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/maintenance_db?useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: logifleet
+      DB_PASSWORD: $${MYSQL_APP_PASSWORD}
+    networks: [logifleet]
+  auth-service:
+    image: ${image_repository}/logifleet-auth-service:${image_tag}
+    restart: unless-stopped
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/auth_db?useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: logifleet
+      DB_PASSWORD: $${MYSQL_APP_PASSWORD}
+      APP_JWT_SECRET: $${APP_JWT_SECRET}
+    networks: [logifleet]
+  api-gateway:
+    image: ${image_repository}/logifleet-api-gateway:${image_tag}
+    restart: unless-stopped
+    depends_on:
+      eureka-server: { condition: service_started }
+      vehicle-service: { condition: service_started }
+      trip-service: { condition: service_started }
+      maintenance-service: { condition: service_started }
+      auth-service: { condition: service_started }
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka
+      APP_JWT_SECRET: $${APP_JWT_SECRET}
+    networks: [logifleet]
+  frontend:
+    image: ${image_repository}/logifleet-frontend:${image_tag}
+    restart: unless-stopped
+    depends_on: { api-gateway: { condition: service_started } }
+    ports: ["80:80"]
+    networks: [logifleet]
+networks:
+  logifleet: { driver: bridge }
+volumes:
+  mysql-data:
+COMPOSE
+
+cd /opt/logifleet
+docker compose pull
+docker compose up -d

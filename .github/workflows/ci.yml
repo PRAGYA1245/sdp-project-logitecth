@@ -1,0 +1,101 @@
+name: Build, test, and publish LogiFleet
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  backend-tests:
+    name: Test ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway/api-gateway
+          - auth-service/auth-service
+          - eureka-server/eureka-server
+          - maintenance-service/maintenance-service
+          - trip-service/trip-service
+          - vehicle-service/vehicle-service
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - run: mvn --batch-mode --file ${{ matrix.service }}/pom.xml verify
+
+  frontend-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: logifleet-frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: logifleet-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  publish-backend:
+    name: Publish ${{ matrix.name }} image
+    needs: [backend-tests, frontend-test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: api-gateway, path: api-gateway/api-gateway }
+          - { name: auth-service, path: auth-service/auth-service }
+          - { name: eureka-server, path: eureka-server/eureka-server }
+          - { name: maintenance-service, path: maintenance-service/maintenance-service }
+          - { name: trip-service, path: trip-service/trip-service }
+          - { name: vehicle-service, path: vehicle-service/vehicle-service }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          build-args: SERVICE_PATH=${{ matrix.path }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/logifleet-${{ matrix.name }}:latest
+            ghcr.io/${{ github.repository_owner }}/logifleet-${{ matrix.name }}:${{ github.sha }}
+
+  publish-frontend:
+    needs: [backend-tests, frontend-test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: logifleet-frontend
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/logifleet-frontend:latest
+            ghcr.io/${{ github.repository_owner }}/logifleet-frontend:${{ github.sha }}

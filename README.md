@@ -456,3 +456,11 @@ https://github.com/git-shubham94/sdp
 LogiFleet demonstrates how a traditional fleet management application can be designed using a **microservices architecture**.
 
 By separating authentication, vehicle management, trip management, maintenance, service discovery, and API routing into independent components, the system provides a modular and scalable foundation for fleet management applications.
+
+---
+
+## ☁️ Deployment
+
+The production-ready Docker, GitHub Actions, and Terraform deployment setup is
+documented in [DEPLOYMENT.md](DEPLOYMENT.md). It deploys the React frontend,
+API gateway, Eureka, four business services, and MySQL as a complete stack.

@@ -1,0 +1,14 @@
+# IDE and local build output
+.idea/
+.vscode/
+*.iml
+**/target/
+**/node_modules/
+
+# Deployment secrets and Terraform state
+.env
+terraform/terraform.tfvars
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/crash.log

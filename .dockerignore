@@ -1,0 +1,12 @@
+.git
+.github
+**/target
+**/node_modules
+**/.mvn
+**/.settings
+**/.classpath
+**/.project
+**/*.iml
+terraform
+deploy
+.env
