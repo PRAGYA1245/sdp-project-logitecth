@@ -3,7 +3,7 @@ name: Build, test, and publish LogiFleet
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -47,7 +47,7 @@ jobs:
   publish-backend:
     name: Publish ${{ matrix.name }} image
     needs: [backend-tests, frontend-test]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
