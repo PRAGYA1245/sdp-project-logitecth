@@ -159,16 +159,6 @@ class VehicleControllerTest {
 
     // ─── DELETE /api/vehicles/{id} ────────────────────────────────────────────
 
-@Test
-@DisplayName("DEMO - Intentionally failing assertion")
-void testIntentionalFailure() {
-
-    Vehicle vehicle = sampleVehicle();
-
-    // Deliberately incorrect expectation to demonstrate JUnit failure
-    assertThat(vehicle.getModel()).isEqualTo("Mahindra Truck");
-}
-
     @Test
     @DisplayName("DELETE /api/vehicles/{id} - 204 No Content")
     void testDeleteVehicle_Success() {
