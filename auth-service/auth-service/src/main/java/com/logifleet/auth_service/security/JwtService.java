@@ -40,7 +40,10 @@ public class JwtService {
                 .claim("role", user.getRole())
                 .issuedAt(now)
                 .expiration(expiration)
-                .signWith(getKey())
+                // Keep the signing algorithm aligned with the API Gateway
+                // decoder. Without this explicit choice, JJWT selects HS512
+                // for a 64-byte secret while the gateway verifies HS256.
+                .signWith(getKey(), Jwts.SIG.HS256)
                 .compact();
     }
 }
