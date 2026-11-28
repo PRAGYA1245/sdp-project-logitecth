@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # A cold Maven cache causes all six jobs to download the same artifacts.
+      # Run serially to avoid Maven Central's 429 rate limit.
+      max-parallel: 1
       matrix:
         service:
           - api-gateway/api-gateway
@@ -27,7 +30,16 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
-      - run: mvn --batch-mode --file ${{ matrix.service }}/pom.xml verify
+      - name: Run Maven tests with dependency retry
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            mvn --batch-mode -Dmaven.wagon.http.retryHandler.count=5 --file ${{ matrix.service }}/pom.xml verify && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
   frontend-test:
     runs-on: ubuntu-latest
@@ -54,6 +66,7 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - { name: api-gateway, path: api-gateway/api-gateway }
@@ -80,7 +93,7 @@ jobs:
 
   publish-frontend:
     needs: [backend-tests, frontend-test]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read

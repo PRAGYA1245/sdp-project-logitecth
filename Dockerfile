@@ -6,7 +6,13 @@ ARG SERVICE_PATH
 WORKDIR /workspace
 COPY ${SERVICE_PATH}/pom.xml ./${SERVICE_PATH}/pom.xml
 COPY ${SERVICE_PATH}/src ./${SERVICE_PATH}/src
-RUN mvn --batch-mode --file ${SERVICE_PATH}/pom.xml -DskipTests package
+# Maven Central can temporarily rate-limit public CI runners. Retry dependency
+# resolution with short backoff so an otherwise valid image build is not lost.
+RUN for attempt in 1 2 3; do \
+      mvn --batch-mode -Dmaven.wagon.http.retryHandler.count=5 --file ${SERVICE_PATH}/pom.xml -DskipTests package && exit 0; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      sleep $((attempt * 30)); \
+    done
 
 FROM eclipse-temurin:17-jre-jammy
 ARG SERVICE_PATH
